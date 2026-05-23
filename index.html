@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demand Area Signal</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;700&family=Share+Tech+Mono&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0f;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Rajdhani', sans-serif;
+  }
+
+  .card {
+    width: 480px;
+    height: 340px;
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    background: linear-gradient(135deg, #0d1117 0%, #0f1923 50%, #0d1117 100%);
+    border: 1px solid rgba(255,200,50,0.15);
+    box-shadow:
+      0 0 40px rgba(0,0,0,0.8),
+      0 0 80px rgba(255,150,0,0.05),
+      inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+
+  /* Grid lines background */
+  .grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 40px 30px;
+  }
+
+  /* Demand zone shaded area */
+  .demand-zone {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 60px;
+    height: 110px;
+    background: linear-gradient(180deg,
+      rgba(255,200,0,0.0) 0%,
+      rgba(255,200,0,0.04) 40%,
+      rgba(255,200,0,0.10) 100%
+    );
+    border-top: 1px dashed rgba(255,200,50,0.3);
+  }
+
+  .demand-zone-label {
+    position: absolute;
+    bottom: 62px;
+    left: 14px;
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    color: rgba(255,200,50,0.5);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  /* Main SVG chart */
+  .chart-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Candles */
+  .candle-green { fill: #00e676; }
+  .candle-red   { fill: #ff1744; }
+  .wick         { stroke-width: 1.5; stroke-linecap: round; }
+
+  /* Price line path */
+  .price-path {
+    fill: none;
+    stroke: url(#lineGrad);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 6px rgba(255,200,0,0.6));
+  }
+
+  .price-path-anim {
+    stroke-dasharray: 1200;
+    stroke-dashoffset: 1200;
+    animation: drawLine 2.4s cubic-bezier(0.4,0,0.2,1) 0.3s forwards;
+  }
+
+  @keyframes drawLine {
+    to { stroke-dashoffset: 0; }
+  }
+
+  /* Glow area under line */
+  .price-fill {
+    fill: url(#fillGrad);
+    opacity: 0;
+    animation: fadeIn 0.6s ease 2.6s forwards;
+  }
+
+  @keyframes fadeIn { to { opacity: 1; } }
+
+  /* Bounce arrows at demand zone */
+  .bounce-arrow {
+    animation: bounceUp 1s ease-in-out infinite alternate;
+    transform-origin: center bottom;
+  }
+  @keyframes bounceUp {
+    from { transform: translateY(0); opacity: 0.7; }
+    to   { transform: translateY(-6px); opacity: 1; }
+  }
+
+  /* ---- Badges ---- */
+  .badge-50 {
+    position: absolute;
+    top: 78px;
+    left: 140px;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #ffcc00, #e65c00);
+    border: 3px solid #fff;
+    box-shadow: 0 0 20px rgba(255,180,0,0.6), 0 4px 12px rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1) 2.8s both;
+    z-index: 10;
+  }
+
+  .badge-50 .pct-num {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 18px;
+    color: #fff;
+    line-height: 1;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+  }
+  .badge-50 .pct-sym {
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    color: rgba(255,255,255,0.85);
+    letter-spacing: 1px;
+  }
+
+  /* Check icon badge (yellow) */
+  .badge-check-y {
+    position: absolute;
+    top: 128px;
+    left: 110px;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffe000, #ff8c00);
+    border: 2px solid #fff;
+    box-shadow: 0 0 10px rgba(255,200,0,0.7);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1) 3s both;
+    z-index: 10;
+  }
+
+  /* Check icon badge (green) */
+  .badge-check-g {
+    position: absolute;
+    top: 152px;
+    left: 190px;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #00e676, #00796b);
+    border: 2px solid #fff;
+    box-shadow: 0 0 12px rgba(0,230,118,0.7);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1) 3.1s both;
+    z-index: 10;
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0) rotate(-10deg); opacity: 0; }
+    to   { transform: scale(1) rotate(0); opacity: 1; }
+  }
+
+  /* Entry chip */
+  .entry-chip {
+    position: absolute;
+    top: 100px;
+    right: 32px;
+    background: linear-gradient(135deg, #1a2a1a, #0d1f0d);
+    border: 1.5px solid #00e676;
+    border-radius: 8px;
+    padding: 10px 16px;
+    box-shadow: 0 0 20px rgba(0,230,118,0.3), inset 0 0 10px rgba(0,230,118,0.05);
+    animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1) 2.9s both;
+    z-index: 10;
+  }
+  .entry-chip .entry-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: #00e676;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .entry-chip .entry-label::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #00e676;
+    box-shadow: 0 0 6px #00e676;
+    animation: blink 1s ease-in-out infinite;
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+  .entry-chip .entry-val {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 28px;
+    color: #fff;
+    line-height: 1.1;
+    text-shadow: 0 0 15px rgba(0,230,118,0.4);
+  }
+
+  /* Bottom bar */
+  .bottom-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0; right: 0;
+    height: 52px;
+    background: linear-gradient(90deg, #d4a017 0%, #f0c040 30%, #d4a017 60%, #b8860b 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    animation: slideUp 0.5s cubic-bezier(0.34,1.56,0.64,1) 3.2s both;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); opacity: 0; }
+    to   { transform: translateY(0); opacity: 1; }
+  }
+  .bottom-bar .bar-icon {
+    font-size: 22px;
+  }
+  .bottom-bar .bar-text {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 20px;
+    color: #0d1117;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+  }
+
+  /* Corner decorations */
+  .corner {
+    position: absolute;
+    width: 18px; height: 18px;
+    border-color: rgba(255,200,50,0.4);
+    border-style: solid;
+  }
+  .corner-tl { top: 8px; left: 8px; border-width: 2px 0 0 2px; }
+  .corner-tr { top: 8px; right: 8px; border-width: 2px 2px 0 0; }
+  .corner-bl { bottom: 60px; left: 8px; border-width: 0 0 2px 2px; }
+  .corner-br { bottom: 60px; right: 8px; border-width: 0 2px 2px 0; }
+
+  /* Price scale ticks */
+  .price-tick {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    fill: rgba(255,255,255,0.2);
+  }
+
+  /* Scan line effect */
+  .scanline {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.06) 2px,
+      rgba(0,0,0,0.06) 4px
+    );
+    pointer-events: none;
+  }
+
+  /* Noise overlay */
+  .noise {
+    position: absolute;
+    inset: 0;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="grid"></div>
+  <div class="noise"></div>
+  <div class="demand-zone"></div>
+  <div class="demand-zone-label">— DEMAND ZONE —</div>
+
+  <!-- Corner decorations -->
+  <div class="corner corner-tl"></div>
+  <div class="corner corner-tr"></div>
+  <div class="corner corner-bl"></div>
+  <div class="corner corner-br"></div>
+
+  <!-- Main SVG Chart -->
+  <svg class="chart-svg" viewBox="0 0 480 340" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Price line gradient -->
+      <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%"   stop-color="#ffaa00"/>
+        <stop offset="50%"  stop-color="#ffe000"/>
+        <stop offset="100%" stop-color="#00e676"/>
+      </linearGradient>
+
+      <!-- Fill under line -->
+      <linearGradient id="fillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%"   stop-color="#ffe000" stop-opacity="0.15"/>
+        <stop offset="100%" stop-color="#ffe000" stop-opacity="0"/>
+      </linearGradient>
+
+      <!-- Glow filter -->
+      <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="3" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+
+      <!-- Red candle glow -->
+      <filter id="redGlow">
+        <feGaussianBlur stdDeviation="2" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+
+    <!-- Price scale labels -->
+    <text class="price-tick" x="460" y="50">1.080</text>
+    <text class="price-tick" x="460" y="100">1.060</text>
+    <text class="price-tick" x="460" y="150">1.040</text>
+    <text class="price-tick" x="460" y="200">1.020</text>
+    <text class="price-tick" x="460" y="245">1.000</text>
+    <text class="price-tick" x="460" y="280">0.980</text>
+
+    <!-- Horizontal price lines -->
+    <line x1="0" y1="50"  x2="450" y2="50"  stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+    <line x1="0" y1="100" x2="450" y2="100" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+    <line x1="0" y1="150" x2="450" y2="150" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+    <line x1="0" y1="200" x2="450" y2="200" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+    <line x1="0" y1="245" x2="450" y2="245" stroke="rgba(255,200,0,0.12)" stroke-width="1" stroke-dasharray="4,4"/>
+    <line x1="0" y1="280" x2="450" y2="280" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+
+    <!-- ===== CANDLESTICKS ===== -->
+    <!-- Candle 1 - green -->
+    <line x1="28" y1="200" x2="28" y2="230" stroke="#00e676" class="wick"/>
+    <rect x="22" y="200" width="12" height="25" rx="1.5" class="candle-green" opacity="0.85"/>
+
+    <!-- Candle 2 - red -->
+    <line x1="52" y1="170" x2="52" y2="210" stroke="#ff1744" class="wick"/>
+    <rect x="46" y="175" width="12" height="28" rx="1.5" class="candle-red" opacity="0.85"/>
+
+    <!-- Candle 3 - green -->
+    <line x1="76" y1="180" x2="76" y2="215" stroke="#00e676" class="wick"/>
+    <rect x="70" y="183" width="12" height="22" rx="1.5" class="candle-green" opacity="0.85"/>
+
+    <!-- Candle 4 - red big drop -->
+    <line x1="100" y1="145" x2="100" y2="230" stroke="#ff1744" class="wick" filter="url(#redGlow)"/>
+    <rect x="94" y="150" width="12" height="60" rx="1.5" class="candle-red" opacity="0.9"/>
+
+    <!-- Candle 5 - red -->
+    <line x1="124" y1="190" x2="124" y2="235" stroke="#ff1744" class="wick"/>
+    <rect x="118" y="195" width="12" height="32" rx="1.5" class="candle-red" opacity="0.85"/>
+
+    <!-- Demand zone bounce candles -->
+    <!-- Candle 6 - green bounce 1 (touch demand) -->
+    <line x1="148" y1="215" x2="148" y2="255" stroke="#00e676" class="wick"/>
+    <rect x="142" y="222" width="12" height="24" rx="1.5" class="candle-green" opacity="0.9"/>
+
+    <!-- Candle 7 - red small -->
+    <line x1="172" y1="210" x2="172" y2="240" stroke="#ff1744" class="wick"/>
+    <rect x="166" y="215" width="12" height="18" rx="1.5" class="candle-red" opacity="0.8"/>
+
+    <!-- Candle 8 - green bounce 2 (2nd touch demand) -->
+    <line x1="196" y1="218" x2="196" y2="258" stroke="#00e676" class="wick"/>
+    <rect x="190" y="226" width="12" height="22" rx="1.5" class="candle-green" opacity="0.95"/>
+
+    <!-- Recovery candles -->
+    <!-- Candle 9 - strong green -->
+    <line x1="220" y1="180" x2="220" y2="228" stroke="#00e676" class="wick"/>
+    <rect x="214" y="185" width="12" height="36" rx="1.5" class="candle-green" opacity="0.9"/>
+
+    <!-- Candle 10 - green -->
+    <line x1="244" y1="155" x2="244" y2="195" stroke="#00e676" class="wick"/>
+    <rect x="238" y="160" width="12" height="28" rx="1.5" class="candle-green" opacity="0.85"/>
+
+    <!-- Candle 11 - small red -->
+    <line x1="268" y1="148" x2="268" y2="175" stroke="#ff1744" class="wick"/>
+    <rect x="262" y="152" width="12" height="18" rx="1.5" class="candle-red" opacity="0.8"/>
+
+    <!-- Candle 12 - strong green -->
+    <line x1="292" y1="110" x2="292" y2="158" stroke="#00e676" class="wick"/>
+    <rect x="286" y="118" width="12" height="35" rx="1.5" class="candle-green" opacity="0.9"/>
+
+    <!-- Candle 13 - green -->
+    <line x1="316" y1="90" x2="316" y2="128" stroke="#00e676" class="wick"/>
+    <rect x="310" y="96" width="12" height="26" rx="1.5" class="candle-green" opacity="0.85"/>
+
+    <!-- Candle 14 - red small pullback -->
+    <line x1="340" y1="88" x2="340" y2="112" stroke="#ff1744" class="wick"/>
+    <rect x="334" y="92" width="12" height="15" rx="1.5" class="candle-red" opacity="0.8"/>
+
+    <!-- Candle 15 - big green breakout -->
+    <line x1="364" y1="55" x2="364" y2="96" stroke="#00e676" class="wick" filter="url(#glow)"/>
+    <rect x="358" y="62" width="12" height="32" rx="1.5" class="candle-green" opacity="0.95"/>
+
+    <!-- Candle 16 - green continuation -->
+    <line x1="388" y1="42" x2="388" y2="72" stroke="#00e676" class="wick"/>
+    <rect x="382" y="48" width="12" height="20" rx="1.5" class="candle-green" opacity="0.9"/>
+
+    <!-- Candle 17 - latest green -->
+    <line x1="412" y1="28" x2="412" y2="56" stroke="#00e676" class="wick"/>
+    <rect x="406" y="34" width="12" height="18" rx="1.5" class="candle-green" opacity="0.9"/>
+
+    <!-- ===== PRICE LINE (W-pattern then breakout) ===== -->
+    <!-- Fill under line -->
+    <path class="price-fill" d="
+      M 20,212
+      L 40,208 L 60,190 L 80,196 L 100,205 L 120,218
+      L 148,240 L 172,225 L 196,242
+      L 220,202 L 244,172 L 268,162 L 292,132 L 316,106 L 340,100 L 364,72 L 388,55 L 412,42 L 440,28
+      L 440,290 L 20,290 Z
+    "/>
+
+    <!-- Main line -->
+    <path class="price-path price-path-anim" d="
+      M 20,212
+      L 40,208 L 60,190 L 80,196 L 100,205 L 120,218
+      L 148,240 L 172,225 L 196,242
+      L 220,202 L 244,172 L 268,162 L 292,132 L 316,106 L 340,100 L 364,72 L 388,55 L 412,42 L 440,28
+    " filter="url(#glow)"/>
+
+    <!-- Demand zone top/bottom lines -->
+    <line x1="0" y1="230" x2="210" y2="230" stroke="rgba(255,200,0,0.25)" stroke-width="1" stroke-dasharray="3,3"/>
+    <line x1="0" y1="260" x2="210" y2="260" stroke="rgba(255,200,0,0.15)" stroke-width="1" stroke-dasharray="3,3"/>
+
+    <!-- Entry arrow up -->
+    <g class="bounce-arrow" style="animation-delay: 0s">
+      <polygon points="196,200 188,218 204,218" fill="#00e676" opacity="0.9" filter="url(#glow)"/>
+    </g>
+    <g class="bounce-arrow" style="animation-delay: 0.15s">
+      <polygon points="148,200 140,218 156,218" fill="#ffcc00" opacity="0.8"/>
+    </g>
+
+    <!-- Entry dashed line -->
+    <line x1="196" y1="200" x2="440" y2="200" stroke="rgba(0,230,118,0.2)" stroke-width="1" stroke-dasharray="5,4"/>
+
+    <!-- Entry label arrow right -->
+    <polygon points="235,195 248,200 235,205" fill="rgba(0,230,118,0.6)"/>
+
+    <!-- Current price indicator -->
+    <rect x="415" y="24" width="50" height="16" rx="3" fill="#00e676" opacity="0.15"/>
+    <line x1="412" y1="34" x2="450" y2="34" stroke="rgba(0,230,118,0.5)" stroke-width="1" stroke-dasharray="3,2"/>
+  </svg>
+
+  <!-- 50% Badge -->
+  <div class="badge-50">
+    <span class="pct-num">50%</span>
+    <span class="pct-sym">RETRACE</span>
+  </div>
+
+  <!-- Check yellow -->
+  <div class="badge-check-y">✓</div>
+
+  <!-- Check green -->
+  <div class="badge-check-g">✓</div>
+
+  <!-- Entry chip -->
+  <div class="entry-chip">
+    <div class="entry-label">ENTRY SIGNAL</div>
+    <div class="entry-val">0.7</div>
+  </div>
+
+  <!-- Bottom bar -->
+  <div class="bottom-bar">
+    <span class="bar-icon">📊</span>
+    <span class="bar-text">DEMAND AREA</span>
+    <span class="bar-icon">🟢</span>
+  </div>
+
+  <div class="scanline"></div>
+</div>
+
+</body>
+</html>
